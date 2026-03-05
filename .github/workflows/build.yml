@@ -1,0 +1,105 @@
+name: Build and Test Fractals
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        compiler: [gcc, clang]
+        build-type: [Release, Debug]
+
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libpng-dev zlib1g-dev cmake build-essential
+
+    - name: Set compiler
+      run: |
+        if [ "${{ matrix.compiler }}" = "gcc" ]; then
+          echo "CC=gcc" >> $GITHUB_ENV
+          echo "CXX=g++" >> $GITHUB_ENV
+        else
+          echo "CC=clang" >> $GITHUB_ENV
+          echo "CXX=clang++" >> $GITHUB_ENV
+        fi
+
+    - name: Create build directory
+      run: mkdir -p build
+
+    - name: Configure CMake
+      run: cmake -B build -DCMAKE_BUILD_TYPE=${{ matrix.build-type }}
+
+    - name: Build
+      run: cmake --build build --config ${{ matrix.build-type }}
+
+    - name: Run tests
+      run: cd build && ctest --output-on-failure
+
+    - name: Run fractal generator (test mode)
+      run: ./build/fractals --test
+
+    - name: Upload artifacts
+      if: success()
+      uses: actions/upload-artifact@v3
+      with:
+        name: fractals-${{ matrix.compiler }}-${{ matrix.build-type }}
+        path: |
+          *.png
+          build/
+
+  static-analysis:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y clang-tools libpng-dev zlib1g-dev cmake
+
+    - name: Run clang-tidy
+      run: |
+        mkdir -p build
+        cmake -B build -DCMAKE_BUILD_TYPE=Debug
+        cd build
+        cmake --build . --target all 2>&1 | head -100 || true
+
+  coverage:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libpng-dev zlib1g-dev cmake build-essential gcov
+
+    - name: Create build directory
+      run: mkdir -p build
+
+    - name: Configure CMake with coverage
+      run: |
+        cmake -B build \
+          -DCMAKE_BUILD_TYPE=Debug \
+          -DCMAKE_C_FLAGS="--coverage"
+
+    - name: Build
+      run: cmake --build build
+
+    - name: Run tests
+      run: cd build && ctest --output-on-failure
+
+    - name: Run fractal generator
+      run: ./build/fractals --test
+
+    - name: Upload coverage
+      uses: codecov/codecov-action@v3

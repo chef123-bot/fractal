@@ -1,0 +1,38 @@
+# Build artifacts
+build/
+obj/
+*.o
+*.a
+*.so
+*.dylib
+
+# Executables
+fractals
+fractal_tests
+
+# Generated images
+*.png
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# CMake
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+install_manifest.txt
+
+# Testing
+*.gcda
+*.gcno
+.coverage
+htmlcov/
+
+# Dependencies
+*.out
+*.log
